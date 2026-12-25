@@ -1,0 +1,105 @@
+import AppKit
+import SwiftUI
+import MadrigueraCore
+
+/// Lo que cada persona cambia: ~/Library/Application Support/Madriguera/config.json
+struct Config: Codable {
+    var nombre = "Zima"
+    var voz = "Paulina"
+    var callado = false
+    var minimo = 20.0            // segundos: un turno más corto no se anuncia
+
+    static var archivo: URL { Buzon.carpeta.appendingPathComponent("config.json") }
+    static func leer() -> Config {
+        guard let d = try? Data(contentsOf: archivo), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return Config() }
+        var c = Config()
+        if let v = j["nombre"] as? String, !v.isEmpty { c.nombre = String(v.prefix(24)) }
+        if let v = j["voz"] as? String { c.voz = v }
+        if let v = j["callado"] as? Bool { c.callado = v }
+        if let v = j["minimo"] as? Double { c.minimo = max(0, v) }
+        return c
+    }
+    func guardar() {
+        let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? e.encode(self).write(to: Self.archivo, options: .atomic)
+    }
+}
+
+enum Pose: String, CaseIterable { case dormido, trabajando, llama, listo, error }
+
+/// Dibujos del animal: los tuyos (carpeta `animal` junto a config.json) o los que trae la app.
+enum Animal {
+    static let fotos: [Pose: NSImage] = {
+        var r: [Pose: NSImage] = [:]
+        let propia = Buzon.carpeta.appendingPathComponent("animal"), base = Bundle.main.resourceURL!.appendingPathComponent("animal")
+        for p in Pose.allCases {
+            for c in [propia, base] { if let i = NSImage(contentsOf: c.appendingPathComponent(p.rawValue + ".png")) { r[p] = i; break } }
+        }
+        return r
+    }()
+}
+
+final class Modelo: ObservableObject {
+    @Published var tablero: Tablero
+    @Published var anuncio: Anuncio?            // lo que se está diciendo ahora
+    @Published var encima = false               // el cursor está sobre la madriguera
+    @Published var muesca: CGFloat = 179
+    @Published var barra: CGFloat = 32
+    var config = Config.leer()
+    private var pendientes: [Anuncio] = []
+    private var hasta = Date.distantPast
+    private var voz: Process?
+
+    init() { tablero = Tablero(minimo: Config.leer().minimo) }
+
+    var abierta: Bool { anuncio != nil || encima }
+    var sesiones: [Sesion] { tablero.orden }
+    var pose: Pose {
+        switch anuncio?.estado ?? sesiones.first?.estado ?? .quieto {
+        case .trabajando: return .trabajando
+        case .llama: return .llama
+        case .listo: return .listo
+        case .error: return .error
+        case .quieto: return .dormido
+        }
+    }
+
+    func recibir(_ a: Aviso) {
+        if let n = tablero.recibir(a) { decir(n) }
+        repasar()
+    }
+    func tic() {
+        for n in tablero.tic(Date().timeIntervalSince1970, vivo: { kill($0, 0) == 0 || errno == EPERM }) { decir(n) }
+        repasar()
+    }
+
+    private func decir(_ n: Anuncio) { pendientes.removeAll { $0.sesion == n.sesion }; pendientes.append(n) }
+
+    /// Un anuncio a la vez; si ya contestaste, se quita solo.
+    private func repasar() {
+        if let a = anuncio, Date() > hasta || tablero.sesiones[a.sesion]?.estado != a.estado { if !encima || tablero.sesiones[a.sesion]?.estado != a.estado { anuncio = nil } }
+        pendientes.removeAll { tablero.sesiones[$0.sesion]?.estado != $0.estado }
+        guard anuncio == nil, !pendientes.isEmpty else { return }
+        let n = pendientes.removeFirst()
+        anuncio = n
+        if case .llama = n.estado { hasta = Date().addingTimeInterval(12) } else { hasta = Date().addingTimeInterval(7) }
+        hablar(Textos.voz(n.estado, n.proyecto))
+    }
+
+    func hablar(_ t: String?) {
+        guard let t, !config.callado else { return }
+        voz?.terminate()
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        p.arguments = ["-v", config.voz, "--", t]
+        p.standardError = FileHandle.nullDevice
+        try? p.run(); voz = p
+    }
+    func callar() { config.callado.toggle(); config.guardar(); if config.callado { voz?.terminate() }; objectWillChange.send() }
+
+    /// Trae al frente el programa donde está esa sesión (Terminal, iTerm, VS Code…).
+    func ir(_ id: String) {
+        let pids = tablero.sesiones[id]?.pids ?? []
+        for p in pids { if let a = NSRunningApplication(processIdentifier: p), a.activationPolicy == .regular { a.activate(options: [.activateAllWindows]); break } }
+        tablero.visto(id); anuncio = nil; encima = false
+    }
+}
