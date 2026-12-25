@@ -33,13 +33,13 @@ do { // turno corto no molesta
 }
 do { // permiso contestado rápido: silencio
     var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); _ = t.recibir(av("PermissionRequest", 5, t: "Bash"))
-    es(t.tic(6), [], "espera antes de avisar"); _ = t.recibir(av("PostToolUse", 7, t: "Bash"))
-    es(t.tic(20), [], "contestado"); es(est(t), .trabajando, "sigue")
+    es(t.tic(20), [], "aprobado rápido, comando largo: no llama"); es(est(t), .trabajando, "sigue trabajando")
+    _ = t.recibir(av("PostToolUse", 40, t: "Bash")); es(est(t), .trabajando, "sigue")
 }
 do { // permiso sin contestar: una sola vez
     var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 1)); _ = t.recibir(av("PermissionRequest", 5, t: "Bash"))
-    es(t.tic(9).map(\.estado), [.llama(.permiso)], "llama"); es(t.tic(10), [], "no repite")
-    es(t.recibir(av("Notification", 11, n: "permission_prompt")), nil, "la notificación no repite")
+    es(t.recibir(av("Notification", 11, n: "permission_prompt"))?.estado, .llama(.permiso), "llama"); es(t.tic(12), [], "no repite")
+    es(t.recibir(av("Notification", 13, n: "permission_prompt")), nil, "otra notificación no repite")
     _ = t.recibir(av("PostToolUse", 40, t: "Bash")); es(est(t), .trabajando, "vuelve a trabajar")
     es(t.recibir(av("Stop", 60))?.segundos, 59, "el turno cuenta desde el principio")
 }
@@ -48,19 +48,20 @@ do { // pregunta
     _ = t.recibir(av("PermissionRequest", 5.1, t: "AskUserQuestion"))
     es(t.tic(9).map(\.estado), [.llama(.pregunta)], "es pregunta, no permiso")
 }
-do { // solo llega la notificación
-    var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0))
-    es(t.recibir(av("Notification", 8, n: "permission_prompt"))?.estado, .llama(.permiso), "respaldo")
+do { // aprobado después de llamar: vuelve a trabajar sin esperar a que el comando termine
+    var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); _ = t.recibir(av("Notification", 8, n: "permission_prompt"))
+    _ = t.tic(10, ocupado: { _, _ in false }); es(est(t), .llama(.permiso), "sigue esperando")
+    _ = t.tic(12, ocupado: { p, d in p == 9 && d == 8 }); es(est(t), .trabajando, "aprobado")
 }
 do { // permiso negado: Claude sigue o para
-    var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); _ = t.recibir(av("PermissionRequest", 5, t: "Bash")); _ = t.tic(9)
+    var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); _ = t.recibir(av("Notification", 11, n: "permission_prompt"))
     _ = t.recibir(av("Stop", 12)); es(est(t), .listo, "negado y terminado"); es(t.tic(30), [], "sin llamada fantasma")
 }
 do { // ayudantes de fondo
     var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); _ = t.recibir(av("Stop", 30))
     _ = t.recibir(av("PreToolUse", 31, t: "Read", ag: true)); _ = t.recibir(av("PostToolUse", 32, t: "Read", ag: true))
     es(est(t), .listo, "un ayudante no revive el turno")
-    _ = t.recibir(av("PermissionRequest", 33, t: "Bash", ag: true)); es(t.tic(37).count, 1, "pero sí puede necesitarte")
+    es(t.recibir(av("Notification", 39, n: "permission_prompt"))?.estado, .llama(.permiso), "pero sí puede necesitarte")
 }
 do { // error, Esc, cierre, muerte y orden
     var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); es(t.recibir(av("StopFailure", 2))?.estado, .error, "error siempre avisa")
@@ -78,6 +79,14 @@ do { // textos
     es(Textos.reloj(252), "4:12", "reloj"); es(Textos.reloj(3700), "1:01:40", "reloj con horas")
     es(Textos.duracion(59), "59 s", "s"); es(Textos.duracion(120), "2 min", "min"); es(Textos.duracion(252), "4 min 12 s", "min y s"); es(Textos.duracion(3900), "1 h 5 min", "h")
     es(Textos.voz(.listo, "mi-tienda_web"), "Listo, ya terminé en mi tienda web.", "voz"); es(Textos.voz(.trabajando, "x"), nil, "trabajando calla")
+}
+do { // programas de verdad
+    let desde = Date().timeIntervalSince1970 - 0.6, yo = getpid()
+    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sleep"); p.arguments = ["5"]; try! p.run()
+    es(Procesos.hijoNuevo(yo, desde), false, "recién abierto todavía no cuenta")
+    Thread.sleep(forTimeInterval: 2.1)
+    es(Procesos.hijoNuevo(yo, desde), true, "programa corriendo"); es(Procesos.hijoNuevo(yo, desde + 60), false, "uno viejo no cuenta")
+    es(Procesos.vivo(p.processIdentifier), true, "vivo"); p.terminate()
 }
 do { // buzón de verdad
     let c = NSTemporaryDirectory() + "mad-\(getpid())"; setenv("MADRIGUERA_CARPETA", c, 1)

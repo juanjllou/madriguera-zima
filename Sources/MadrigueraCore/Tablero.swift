@@ -62,8 +62,8 @@ public struct Tablero {
             } else if !a.agente { trabaja() }                       // un ayudante de fondo no revive un turno terminado
         case "PostToolUse", "PostToolUseFailure":
             if !a.agente || s.estado == .trabajando || esLlamada(s.estado) { trabaja() }
-        case "PermissionRequest":
-            if a.herramienta != "AskUserQuestion", a.herramienta != "ExitPlanMode", !esLlamada(s.estado) { s.sospecha = (.permiso, a.hora) }
+        // PermissionRequest no se usa: si apruebas rápido un comando largo, parecería que Claude sigue esperando.
+        // Claude mismo avisa (Notification permission_prompt) cuando lleva 6 s sin respuesta.
         case "Notification":
             let motivo: Motivo? = a.tipo == "permission_prompt" ? .permiso
                 : ["agent_needs_input", "elicitation_dialog", "elicitation_url_dialog"].contains(a.tipo ?? "") ? .pregunta : nil
@@ -85,11 +85,13 @@ public struct Tablero {
     }
 
     /// Se llama cada segundo: confirma las esperas y olvida lo viejo o cerrado.
-    public mutating func tic(_ ahora: Double, vivo: (Int32) -> Bool = { _ in true }) -> [Anuncio] {
+    /// `ocupado`: Claude abrió un programa después de esa hora, o sea que ya le diste el permiso y está corriendo.
+    public mutating func tic(_ ahora: Double, vivo: (Int32) -> Bool = { _ in true }, ocupado: (Int32, Double) -> Bool = { _, _ in false }) -> [Anuncio] {
         var salida: [Anuncio] = []
         for (id, var s) in sesiones {
             if let p = s.pids.first, !vivo(p) { sesiones[id] = nil; continue }
             if s.estado == .listo || s.estado == .error, ahora - s.cambio > Self.recuerdo { s.estado = .quieto; s.cambio = ahora }
+            if s.estado == .llama(.permiso), let p = s.pids.first, ocupado(p, s.cambio) { s.estado = .trabajando; s.cambio = ahora }
             if let q = s.sospecha, ahora - q.desde >= Self.paciencia {
                 s.estado = .llama(q.motivo); s.cambio = ahora; s.sospecha = nil
                 salida.append(hacer(s, ahora))

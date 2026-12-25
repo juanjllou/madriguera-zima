@@ -69,7 +69,7 @@ final class Modelo: ObservableObject {
         repasar()
     }
     func tic() {
-        for n in tablero.tic(Date().timeIntervalSince1970, vivo: { kill($0, 0) == 0 || errno == EPERM }) { decir(n) }
+        for n in tablero.tic(Date().timeIntervalSince1970, vivo: Procesos.vivo, ocupado: Procesos.hijoNuevo) { decir(n) }
         repasar()
     }
 
