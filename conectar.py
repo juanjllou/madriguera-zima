@@ -58,7 +58,9 @@ def main(a):
     if antes:
         shutil.copy2(f, f + '.antes-de-madriguera-' + time.strftime('%Y%m%d-%H%M%S'))
     t = f + '.madriguera-tmp'
-    with open(t, 'w', encoding='utf-8') as s:
+    if os.path.exists(t):
+        os.remove(t)
+    with os.fdopen(os.open(t, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as s:      # nunca legible por otros
         s.write(despues)
     if antes:
         shutil.copymode(f, t)

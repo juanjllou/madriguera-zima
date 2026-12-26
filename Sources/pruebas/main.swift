@@ -88,6 +88,25 @@ do { // programas de verdad
     es(Procesos.hijoNuevo(yo, desde), true, "programa corriendo"); es(Procesos.hijoNuevo(yo, desde + 60), false, "uno viejo no cuenta")
     es(Procesos.vivo(p.processIdentifier), true, "vivo"); p.terminate()
 }
+do { // un ayudante de fondo trabaja mientras Claude te espera: el aviso no se borra
+    var t = Tablero(); _ = t.recibir(av("UserPromptSubmit", 0)); _ = t.recibir(av("PreToolUse", 5, t: "AskUserQuestion"))
+    _ = t.recibir(av("PostToolUse", 6, t: "Read", ag: true)); es(t.tic(9).map(\.estado), [.llama(.pregunta)], "la pregunta sigue aunque el ayudante trabaje")
+    _ = t.recibir(av("PostToolUse", 10, t: "Read", ag: true)); es(est(t), .llama(.pregunta), "pregunta sin contestar")
+    _ = t.recibir(av("PostToolUse", 11, t: "AskUserQuestion")); es(est(t), .trabajando, "contestada")
+    _ = t.recibir(av("PermissionRequest", 20, t: "Bash")); _ = t.recibir(av("PostToolUse", 22, t: "Read", ag: true)); _ = t.recibir(av("Notification", 26, n: "permission_prompt"))
+    _ = t.recibir(av("PostToolUse", 27, t: "Read", ag: true)); es(est(t), .llama(.permiso), "permiso sin contestar")
+    _ = t.recibir(av("PostToolUse", 28, t: "Bash")); es(est(t), .trabajando, "permiso dado")
+    _ = t.recibir(av("PermissionRequest", 30, t: "Bash", ag: true)); _ = t.recibir(av("Notification", 36, n: "permission_prompt"))
+    _ = t.recibir(av("PostToolUse", 37, t: "Read")); es(est(t), .llama(.permiso), "lo pidió el ayudante")
+    _ = t.recibir(av("PostToolUse", 38, t: "Bash", ag: true)); es(est(t), .trabajando, "permiso dado al ayudante")
+}
+do { // si el buzón no se puede abrir, no deja archivos abiertos
+    let antes = ProcessInfo.processInfo.environment["MADRIGUERA_CARPETA"], c = NSTemporaryDirectory() + "mad-malo-\(getpid())"
+    try! FileManager.default.createDirectory(atPath: c + "/buzon/lleno", withIntermediateDirectories: true); setenv("MADRIGUERA_CARPETA", c, 1)
+    func abiertos() -> Int { (0..<256).filter { fcntl($0, F_GETFD) != -1 }.count }
+    let n = abiertos(); for _ in 0..<5 { es(Buzon.abrir { _ in } == nil, true, "no abre") }; es(abiertos(), n, "sin fugas")
+    try? FileManager.default.removeItem(atPath: c); if let antes { setenv("MADRIGUERA_CARPETA", antes, 1) } else { unsetenv("MADRIGUERA_CARPETA") }
+}
 do { // buzón de verdad
     let c = NSTemporaryDirectory() + "mad-\(getpid())"; setenv("MADRIGUERA_CARPETA", c, 1)
     Buzon.mandar(av("Stop", 1)); bien += 1            // sin nadie escuchando no falla ni espera

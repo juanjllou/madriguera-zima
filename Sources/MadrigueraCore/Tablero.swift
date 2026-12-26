@@ -14,6 +14,7 @@ public struct Sesion: Equatable, Identifiable {
     public var cambio: Double = 0           // cuándo entró al estado actual
     public var pids: [Int32] = []
     var ultimaHora: Double = 0
+    var pidio: Bool?                                    // quién pidió el último permiso o hizo la pregunta: true = un ayudante de fondo
     var sospecha: (motivo: Motivo, desde: Double)?      // pidió algo; se confirma si nadie contesta en unos segundos
 
     public static func == (a: Sesion, b: Sesion) -> Bool {
@@ -46,8 +47,11 @@ public struct Tablero {
         func pasa(_ e: Estado) {
             if s.estado != e { s.estado = e; s.cambio = a.hora }
             s.sospecha = nil
+            if !esLlamada(e), s.pidio == a.agente || e != .trabajando { s.pidio = nil }
         }
         func trabaja() {
+            // Lo que hace un ayudante no contesta lo que pidió la sesión principal, ni al revés.
+            if s.sospecha != nil || esLlamada(s.estado), let p = s.pidio, p != a.agente { return }
             if s.estado == .listo || s.estado == .quieto || s.estado == .error { s.inicio = a.hora }
             pasa(.trabajando)
         }
@@ -58,11 +62,13 @@ public struct Tablero {
         case "PreToolUse":
             if a.herramienta == "AskUserQuestion" || a.herramienta == "ExitPlanMode" {
                 if s.estado != .trabajando { trabaja() }
-                s.sospecha = (.pregunta, a.hora)
+                s.sospecha = (.pregunta, a.hora); s.pidio = a.agente
             } else if !a.agente { trabaja() }                       // un ayudante de fondo no revive un turno terminado
         case "PostToolUse", "PostToolUseFailure":
             if !a.agente || s.estado == .trabajando || esLlamada(s.estado) { trabaja() }
-        // PermissionRequest no se usa: si apruebas rápido un comando largo, parecería que Claude sigue esperando.
+        case "PermissionRequest":
+            if !esLlamada(s.estado), s.sospecha == nil { s.pidio = a.agente }
+        // PermissionRequest solo dice quién lo pidió, no avisa: si apruebas rápido un comando largo, parecería que Claude sigue esperando.
         // Claude mismo avisa (Notification permission_prompt) cuando lleva 6 s sin respuesta.
         case "Notification":
             let motivo: Motivo? = a.tipo == "permission_prompt" ? .permiso
@@ -106,7 +112,7 @@ public struct Tablero {
         if let e = sesiones[id]?.estado, e == .listo || e == .error { sesiones[id]?.estado = .quieto }
     }
 
-    /// Primero quien te necesita, luego quien falló, quien terminó y quien trabaja.
+    /// Primero quien te necesita, luego quien falló, quien trabaja y quien terminó.
     public var orden: [Sesion] {
         sesiones.values.filter { $0.estado != .quieto }.sorted {
             let a = peso($0.estado), b = peso($1.estado)

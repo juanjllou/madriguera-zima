@@ -34,7 +34,7 @@ public enum Buzon {
         unlink(ruta)
         let s = socket(AF_UNIX, SOCK_DGRAM, 0)
         let antes = umask(0o177); let ok = direccion { bind(s, $0, $1) } == 0; umask(antes)
-        guard s >= 0, ok else { return nil }
+        guard s >= 0, ok else { if s >= 0 { close(s) }; return nil }
         _ = fcntl(s, F_SETFL, O_NONBLOCK)
         let f = DispatchSource.makeReadSource(fileDescriptor: s, queue: .main)
         f.setEventHandler {
