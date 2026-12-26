@@ -18,12 +18,12 @@ public struct Aviso: Codable, Equatable {
     }
 
     /// Lee el JSON del hook y se queda solo con estos campos.
-    public init?(hook datos: Data, pids: [Int32], hora: Double) {
+    public init?(hook datos: Data, pids: [Int32], hora: Double, casa: String = NSHomeDirectory()) {
         guard let d = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
               let e = d["hook_event_name"] as? String, let s = d["session_id"] as? String, !s.isEmpty else { return nil }
         let carpeta = (d["cwd"] as? String ?? "") as NSString
         var nombre = carpeta.lastPathComponent
-        if nombre.isEmpty || nombre == "/" { nombre = "Claude" }
+        if nombre.isEmpty || nombre == "/" || carpeta as String == casa { nombre = "Claude" }      // en tu carpeta personal no muestra tu usuario
         self.init(evento: String(e.prefix(40)), sesion: String(s.prefix(64)), proyecto: String(nombre.prefix(40)),
                   herramienta: (d["tool_name"] as? String).map { String($0.prefix(60)) },
                   tipo: (d["notification_type"] as? String).map { String($0.prefix(40)) },

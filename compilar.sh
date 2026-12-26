@@ -34,7 +34,7 @@ cp -R "$R/recursos/animal" "$R/conectar.py" "$APP/Contents/Resources/"
 cp "$R/build/aviso/aviso" "$APP/Contents/MacOS/aviso"
 xattr -cr "$APP"
 codesign --force --options runtime -s - --identifier "$ID.aviso" "$APP/Contents/MacOS/aviso"
-codesign --force --options runtime -s - --identifier "$ID" "$APP"
+codesign --force --options runtime --entitlements "$R/recursos/permisos.plist" -s - --identifier "$ID" "$APP"
 codesign --verify --strict "$APP"
 ditto -c -k --keepParent "$APP" "$R/entrega/Madriguera.zip"
 echo "Lista: $R/entrega/Madriguera.zip"
@@ -42,7 +42,7 @@ echo "Lista: $R/entrega/Madriguera.zip"
 if [ "$MODO" = instalar ]; then
   DESTINO="${DESTINO:-/Applications}/Madriguera.app"
   pkill -f "^$DESTINO/Contents/MacOS/Madriguera" || true      # solo la copia que se va a reemplazar
-  if [ -e "$DESTINO" ]; then    
+  if [ -e "$DESTINO" ]; then
     rm -rf "$DESTINO"
   fi
   ditto "$APP" "$DESTINO"

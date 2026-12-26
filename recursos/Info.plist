@@ -8,10 +8,11 @@
   <key>CFBundleExecutable</key><string>Madriguera</string>
   <key>CFBundleIconFile</key><string>Madriguera</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleDevelopmentRegion</key><string>es</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSAppleEventsUsageDescription</key><string>Madriguera abre la pestaña exacta de Terminal donde Claude te necesita.</string>
   <key>LSUIElement</key><true/>
 </dict>
 </plist>

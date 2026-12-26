@@ -6,7 +6,7 @@ import MadrigueraCore
 struct Config: Codable {
     var nombre = "Zima"
     var voz = "Paulina"
-    var callado = false
+    var callado = true           // solo el aviso en la muesca; la voz se prende con el botón del parlante
     var minimo = 20.0            // segundos: un turno más corto no se anuncia
 
     static var archivo: URL { Buzon.carpeta.appendingPathComponent("config.json") }
@@ -86,20 +86,51 @@ final class Modelo: ObservableObject {
         hablar(Textos.voz(n.estado, n.proyecto))
     }
 
-    func hablar(_ t: String?) {
-        guard let t, !config.callado else { return }
+    /// `prueba`: la pediste tú desde el menú, así que suena aunque esté callada.
+    func hablar(_ t: String?, prueba: Bool = false) {
+        guard let t, prueba || !config.callado else { return }
         voz?.terminate()
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-        p.arguments = ["-v", config.voz, "--", t]
+        decirCon(["-v", config.voz, "--", t]) { [weak self] in self?.decirCon(["--", t]) }      // sin esa voz instalada usa la del Mac
+    }
+    private func decirCon(_ a: [String], siFalla: (() -> Void)? = nil) {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/say"); p.arguments = a
         p.standardError = FileHandle.nullDevice
+        p.terminationHandler = { r in if r.terminationReason == .exit, r.terminationStatus != 0 { DispatchQueue.main.async { siFalla?() } } }
         try? p.run(); voz = p
     }
     func callar() { config.callado.toggle(); config.guardar(); if config.callado { voz?.terminate() }; objectWillChange.send() }
 
-    /// Trae al frente el programa donde está esa sesión (Terminal, iTerm, VS Code…).
+    /// Va a la pestaña exacta de Terminal donde está esa sesión; si está en otro programa (VS Code, iTerm…), lo trae al frente.
     func ir(_ id: String) {
         let pids = tablero.sesiones[id]?.pids ?? []
-        for p in pids { if let a = NSRunningApplication(processIdentifier: p), a.activationPolicy == .regular { a.activate(options: [.activateAllWindows]); break } }
+        let app = pids.lazy.compactMap { NSRunningApplication(processIdentifier: $0) }.first { $0.activationPolicy == .regular }
         tablero.visto(id); anuncio = nil; encima = false
+        guard let app else { return }
+        guard app.bundleIdentifier == "com.apple.Terminal", let c = pids.first, let t = Procesos.terminal(c) else { app.activate(options: []); return }
+        // En su propio proceso: la primera vez macOS pide permiso y eso no puede congelar la muesca.
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript"); p.arguments = ["-e", Self.guionPestana, t]
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        p.terminationHandler = { r in if r.terminationStatus != 0 { DispatchQueue.main.async { app.activate(options: []) } } }
+        if (try? p.run()) == nil { app.activate(options: []) }
     }
+    private static let guionPestana = """
+    on run {destino}
+        tell application "Terminal"
+            repeat with v in windows
+                try
+                    repeat with p in tabs of v
+                        if (tty of p) is destino then
+                            if miniaturized of v then set miniaturized of v to false
+                            set selected of p to true
+                            set index of v to 1
+                            activate
+                            return
+                        end if
+                    end repeat
+                end try
+            end repeat
+        end tell
+        error "no está esa pestaña"
+    end run
+    """
 }

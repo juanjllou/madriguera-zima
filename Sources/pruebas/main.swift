@@ -17,7 +17,20 @@ do { // lo privado no sale
     es(s.contains("SECRETO"), false, "no manda comandos ni lo que escribiste")
     es(s.contains("ana"), false, "no manda la ruta")
     es(a.proyecto, "tienda", "nombre de carpeta")
+    func nombre(_ c: String) -> String? { Aviso(hook: Data(#"{"hook_event_name":"Stop","session_id":"a","cwd":"\#(c)"}"#.utf8), pids: [], hora: 0, casa: "/Users/ana")?.proyecto }
+    es(nombre("/Users/ana"), "Claude", "la carpeta personal no muestra tu usuario"); es(nombre("/Users/ana/ana"), "ana", "una carpeta que se llama igual sí"); es(nombre("/"), "Claude", "sin carpeta")
     es(Aviso(hook: Data("roto".utf8), pids: [], hora: 0) == nil, true, "json roto")
+}
+do { // la pestaña exacta: /dev/ttysNNN de un programa con terminal, nada para los demás
+    es(Procesos.terminal(1), nil, "un programa sin terminal"); es(Procesos.terminal(-5), nil, "un programa que no existe")
+    let p = Process(), dentro = Pipe(), fuera = Pipe()          // script abre una terminal de verdad
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/script"); p.arguments = ["-q", "/dev/null", "/bin/sh", "-c", "echo $$ $(tty); sleep 3"]
+    p.standardInput = dentro; p.standardOutput = fuera
+    try! p.run()
+    let l = String(data: fuera.fileHandleForReading.availableData, encoding: .utf8)!.replacingOccurrences(of: "^D\u{8}\u{8}", with: "").split(whereSeparator: { $0.isWhitespace })
+    es(l.count, 2, "la terminal de prueba contestó")
+    if l.count == 2 { es(Procesos.terminal(Int32(l[0]) ?? 0), String(l[1]), "la terminal de un programa") }
+    p.terminate()
 }
 do { // turno normal
     var t = Tablero()

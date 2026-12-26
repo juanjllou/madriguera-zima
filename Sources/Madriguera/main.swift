@@ -34,7 +34,7 @@ final class App: NSObject, NSApplicationDelegate {
         icono.menu = menu
     }
 
-    @objc func probar() { m.hablar("Hola, soy \(m.config.nombre). Te aviso cuando Claude te necesite.") }
+    @objc func probar() { m.hablar("Hola, soy \(m.config.nombre). Te aviso cuando Claude te necesite.", prueba: true) }
     @objc func carpeta() { if !FileManager.default.fileExists(atPath: Config.archivo.path) { m.config.guardar() }; NSWorkspace.shared.open(Buzon.carpeta) }
 
     private var cuenta = 0
