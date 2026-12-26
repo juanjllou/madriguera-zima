@@ -53,7 +53,7 @@ No tiene que ser una nutria. Pon el animal, el personaje o la mascota que quiera
 
 Huella › **Cambiar animal, nombre y voz…** abre la carpeta de la app:
 
-- **Tu animal:** crea ahí una carpeta `animal` con cinco imágenes PNG de fondo transparente: `dormido`, `trabajando`, `llama`, `listo` y `error`. Las que falten salen con Zima. Cuatro van de pie y de frente; `dormido` va acostado.
+- **Tu animal:** crea ahí una carpeta `animal` con cinco imágenes PNG de fondo transparente: `dormido`, `trabajando`, `llama`, `listo` y `error`. Las que falten salen con Zima. Cuatro van de pie y de frente; `dormido` va acostado. [Cómo sacarlas de una foto, paso a paso](IMAGENES.md).
 - **Su nombre y su voz:** en `config.json`. Empieza callada. Para que hable, pasa el cursor por la muesca y toca el parlante.
 - **Desde cuándo avisa que terminó:** `minimo`, en segundos.
 
@@ -79,7 +79,7 @@ Cierra la app y ábrela otra vez para ver los cambios. O pídeselo a Claude Code
 
 ## Límites conocidos
 
-- La hemos probado con Claude Code en Terminal, en Macs con muesca. En otros programas y en Macs sin muesca debería funcionar, pero no lo hemos comprobado.
+- La hemos probado con Claude Code en Terminal, en Macs con muesca, también el botón **Ir**. En otros programas y en Macs sin muesca debería funcionar, pero no lo hemos comprobado.
 - No muestra el chat de la app de Claude ni trabajos automáticos sin ventana.
 - Si usas otra app que también ocupa la muesca, una tapa a la otra.
 
