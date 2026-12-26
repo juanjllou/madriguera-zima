@@ -35,7 +35,8 @@ Si alguien te pasa solo este enlace, lo más probable es que quiera instalar Mad
 Necesitas macOS 13 o más nuevo, Claude Code y las herramientas de Apple (`xcode-select --install`). No hace falta Xcode.
 
 ```
-git clone https://github.com/juanjllou/madriguera-zima.git ~/Madriguera
+curl -fL https://github.com/juanjllou/madriguera-zima/releases/latest/download/madriguera.zip -o /tmp/madriguera.zip
+unzip -q /tmp/madriguera.zip -d ~
 cd ~/Madriguera
 ./compilar.sh pruebas        # opcional: pruebas de la lógica
 ./compilar.sh instalar       # compila, copia a Aplicaciones y abre la app

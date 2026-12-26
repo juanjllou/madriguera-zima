@@ -8,7 +8,7 @@ Quiero instalar Madriguera en mi Mac: una app gratis y de código abierto que po
 Hazlo paso a paso y explícame todo en palabras simples, porque no soy programador:
 
 1. Revisa que tenga macOS 13 o más nuevo y las herramientas de Apple (xcode-select -p). Si faltan, corre xcode-select --install y espera a que yo termine de instalarlas.
-2. Descarga el código en ~/Madriguera. Si esa carpeta ya existe, pregúntame antes de tocarla.
+2. Descarga el código de https://github.com/juanjllou/madriguera-zima/releases/latest/download/madriguera.zip y descomprímelo en mi carpeta de usuario: queda en ~/Madriguera. Si esa carpeta ya existe, pregúntame antes de tocarla.
 3. Antes de compilar, lee el código y dime en pocas líneas qué hace, qué recibe de Claude Code, qué guarda y si manda algo a internet. Si ves algo raro, detente y dime.
 4. Corre ./compilar.sh pruebas. Si algo falla, no sigas: muéstrame el error.
 5. Corre ./compilar.sh instalar. Si ya tenía Madriguera, avísame antes: reemplaza la versión anterior.
