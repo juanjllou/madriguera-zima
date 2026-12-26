@@ -74,7 +74,7 @@ final class App: NSObject, NSApplicationDelegate {
     func a(_ e: String, _ s: String, _ p: String, _ d: Double, _ n: String? = nil) -> Aviso { Aviso(evento: e, sesion: s, proyecto: p, tipo: n, hora: h - d) }
     var casos: [(String, Modelo)] = []
     func caso(_ n: String, _ av: [Aviso], encima: Bool = false, mudo: Bool = true) {
-        let m = Modelo(); m.config = Config(); m.config.callado = true; m.muesca = 179; m.barra = 32
+        let m = Modelo(); m.config.callado = true; m.muesca = 179; m.barra = 32
         for x in av { m.recibir(x) }
         if encima { m.anuncio = nil; m.encima = true }
         if n.hasPrefix("cerrada") { m.anuncio = nil }
